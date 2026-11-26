@@ -24,7 +24,7 @@ Starter commit: `a667470` — `src/main/.../ScholarshipCalculator.java` лабы
 
 - [x] Алхам 1 — Starter commit + хоёр хэмжилт (JaCoCo, PIT)
 - [x] Хэсэг A — амьд мутантуудын ангилал (46 мутант: тест дутуу 46, equivalent 0)
-- [ ] Хэсэг B — B1 (assertion) → B2 (зааг утга), тус бүр PIT хэмжилттэй
+- [ ] Хэсэг B — B1 (assertion) ✔ 45/63 (71%) → B2 (зааг утга), тус бүр PIT хэмжилттэй
 - [ ] Хэсэг C — гар мутант + өөрийн equivalent мутант
 - [ ] Дүгнэлт
 
@@ -84,3 +84,30 @@ Starter дээр **46 мутант SURVIVED** (63 − 17). Нэг мөрөнд �
 **Ангиллын дүн:** Тест дутуу — **46** (үүнээс сул assertion-оос 28 → B1, зааг/оролтын хослол дутуугаас 18 → B2) · Equivalent — **0**.
 
 **Яагаад equivalent алга?** Мутант бүрийн хувьд спецификацын дагуу өөр гаралт (эсвэл exception) өгөх оролтыг дээрх «Арга хэмжээ» баганад нэрлэсэн — ийм оролт олдож байгаа бол мутант equivalent байж чадахгүй. Хамгийн «сэжигтэй» нь 36-р мөрийн switch мутант байсан (string switch нь bytecode-д `hashCode` ба индексийн хоёр switch болдог) — PIT индексийн switch-ийг мутацласан тул "F" дүн "A"-гийн салаа руу орж +4 авдаг, өөрөөр хэлбэл бодит алдаа.
+
+## Хэсэг B: Тестүүдээ хүчтэй болгох
+
+### B1 — Assertion-уудыг яг утгатай болгох
+
+Оролтуудыг **огт өөрчлөөгүй** — зөвхөн oracle-ийг сул шалгалтаас яг утга руу шилжүүлсэн (`ScholarshipCalculatorTest.java`):
+
+| Тест | Starter (сул) | B1 (яг утга) |
+|---|---|---|
+| `letterGrade_returnsExactGradeForAllRanges` | `assertNotNull(letterGrade(95))` … ×5 | `assertEquals("A", letterGrade(95))`, `"B"`←85, `"C"`←75, `"D"`←65, `"F"`←30 |
+| `gpa_returnsExactAverage` | `assertTrue(g >= 0 && g <= 4)` ×3 | `assertEquals(3.5, gpa({95,85}))`, `1.5`←{75,65}, `0.0`←{40} (`EPS = 1e-9`) |
+| `scholarship_returnsExactPercent` | `assertTrue(s >= 0 && s <= 100)` ×5 | `assertEquals(100, (3.9,16))`, `70`←(3.5,13), `50`←(3.1,5), `0`←(2.0,1), `0`←(4.0,20,true) |
+
+```bash
+mvn test-compile org.pitest:pitest-maven:mutationCoverage 2>&1 | tee results/pit-B1.txt
+```
+
+`results/pit-B1.txt`:
+
+```
+>> Line Coverage (for mutated classes only): 25/25 (100%)
+>> Generated 63 mutations Killed 45 (71%)
+>> Mutations with no coverage 0. Test strength 71%
+>> Ran 82 tests (1.3 tests per mutation)
+```
+
+**Ажиглалт.** Тестийн тоо, оролт, Line Coverage (25/25) огт өөрчлөгдөөгүй атал **Killed 17 → 45 (+28)** — A хүснэгтэд «сул assertion» гэж ангилсан 28 мутант яг тэр чигээрээ алагдсан (36-р мөрийн switch мутантыг `gpa({40}) == 0.0` алсан нь «F»-ийн +4 бодит алдаа гэдгийг баталсан). Үлдсэн **18** мутант бүгд boundary (13) эсвэл `&&`/`||`-ийн нэг операндыг устгасан RemoveConditional (5) — эдгээрийг ямар ч assertion барьж чадахгүй, учир нь starter-ийн оролтууд заагаас хол, хоёр нөхцөл үргэлж хамт үнэн/худал байдаг. Өөрөөр хэлбэл B1 «юуг шалгах вэ»-г, B2 «ямар оролтоор шалгах вэ»-г засна.

@@ -24,7 +24,7 @@ Starter commit: `a667470` — `src/main/.../ScholarshipCalculator.java` лабы
 
 - [x] Алхам 1 — Starter commit + хоёр хэмжилт (JaCoCo, PIT)
 - [x] Хэсэг A — амьд мутантуудын ангилал (46 мутант: тест дутуу 46, equivalent 0)
-- [ ] Хэсэг B — B1 (assertion) ✔ 45/63 (71%) → B2 (зааг утга), тус бүр PIT хэмжилттэй
+- [x] Хэсэг B — B1 (assertion) 45/63 (71%) → B2 (зааг утга) **63/63 (100%)**, тус бүр PIT хэмжилттэй
 - [ ] Хэсэг C — гар мутант + өөрийн equivalent мутант
 - [ ] Дүгнэлт
 
@@ -111,3 +111,50 @@ mvn test-compile org.pitest:pitest-maven:mutationCoverage 2>&1 | tee results/pit
 ```
 
 **Ажиглалт.** Тестийн тоо, оролт, Line Coverage (25/25) огт өөрчлөгдөөгүй атал **Killed 17 → 45 (+28)** — A хүснэгтэд «сул assertion» гэж ангилсан 28 мутант яг тэр чигээрээ алагдсан (36-р мөрийн switch мутантыг `gpa({40}) == 0.0` алсан нь «F»-ийн +4 бодит алдаа гэдгийг баталсан). Үлдсэн **18** мутант бүгд boundary (13) эсвэл `&&`/`||`-ийн нэг операндыг устгасан RemoveConditional (5) — эдгээрийг ямар ч assertion барьж чадахгүй, учир нь starter-ийн оролтууд заагаас хол, хоёр нөхцөл үргэлж хамт үнэн/худал байдаг. Өөрөөр хэлбэл B1 «юуг шалгах вэ»-г, B2 «ямар оролтоор шалгах вэ»-г засна.
+
+### B2 — Зааг утгын тестүүд нэмэх
+
+B1-ийн тестүүдийг хэвээр үлдээж дараах тестүүдийг нэмсэн (`@ParameterizedTest` + `@CsvSource` — мөр бүр тусдаа тест болж тайланд нэрээрээ гарна):
+
+| Шинэ тест | Оролтууд | Алах ёстой мутант (A хүснэгтийн #) |
+|---|---|---|
+| `letterGrade_boundaries` (10) | `100→A, 90→A, 89.99→B, 80→B, 79.99→C, 70→C, 69.99→D, 60→D, 59.99→F, 0→F` | #1, #2 |
+| `letterGrade_justOutsideRange_throw` (2) | `-0.01`, `100.01` → exception | (хамгаалалт — `<`/`>` зааг) |
+| `gpa_eachLetterGrade` (5) | switch-ийн салаа бүр ганц дүнгээр: `95→4.0, 85→3.0, 75→2.0, 65→1.0, 40→0.0` | #6, #7 (давхар баталгаа) |
+| `gpa_allGradesAtBoundaries` | `{100,90,80,70,60,0} → 14/6`, `{89.99,79.99,69.99,59.99} → 6/4` | #2 (gpa-гаар дамжуулан) |
+| `scholarship_boundaries` (11) | `3.8/15→100, 3.79/15→70, 3.8/14→70, 3.4/12→70, 3.39/12→50, 3.4/11→50, 3.0/0→50, 2.99/0→0, 4.0/15→100, 4.0/0→50, 0.0/0→0` | #9, #15, #16 |
+| `scholarship_violation_alwaysZero` | `(3.8,15,true)→0`, `(3.0,0,true)→0` | #11 (зааг дээр ч зөрчил давамгайлна) |
+| `scholarship_justOutsideRange_throw` (3) | `gpa −0.01`, `gpa 4.01`, `credits −1` → exception | #10 |
+
+Зарчим: заагийн утга бүрийг **хоёр талаас нь** (зааг дээр / яг доор) шалгаж, `&&`-тэй дүрэмд нэг нөхцөлийг зааг дээр/доор байлгахдаа **нөгөөг нь хангасан** байлгасан — ингэж байж `>=` → `>` ба «нэг операндыг устгах» мутант хоёулаа өөр гаралт өгнө.
+
+```bash
+mvn test-compile org.pitest:pitest-maven:mutationCoverage 2>&1 | tee results/pit-B2.txt
+mvn clean verify 2>&1 | tee results/mvn-verify-final.txt
+cp target/site/jacoco/jacoco.csv results/jacoco-final.csv
+```
+
+`results/pit-B2.txt` (эцсийн):
+
+```
+>> Line Coverage (for mutated classes only): 25/25 (100%)
+>> Generated 63 mutations Killed 63 (100%)
+>> Mutations with no coverage 0. Test strength 100%
+>> Ran 204 tests (3.24 tests per mutation)
+```
+
+![PIT — эцсийн (B2)](screenshots/pit-B2.png)
+
+`results/mvn-verify-final.txt`: `Tests run: 39, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS · `results/jacoco-final.csv`: `LINE_MISSED 0, LINE_COVERED 25`, `BRANCH_MISSED 0, BRANCH_COVERED 41` → Line 25/25, **Branch 41/41** (starter-т 38/41 байсан — дутуу 3 салаа: 48-р мөрийн `gpa < 0` үнэн, 52-р мөрийн `credits >= 15` худал, 53-р мөрийн `credits >= 12` худал; B2-ийн `-0.01`, `(3.8,14)`, `(3.4,11)` оролтууд дайрсан)
+
+![JaCoCo — эцсийн](screenshots/jacoco-final.png)
+
+### Хэмжилтийн явц
+
+| Хэмжилт | Файл | JUnit тест | Line Coverage | Killed | Mutation Coverage | Test strength |
+|---|---|---|---|---|---|---|
+| Эхлэл (starter) | `results/pit-start.txt` | 6 | 25/25 (100%) | 17 / 63 | **27%** | 27% |
+| B1 (яг утгын assertion) | `results/pit-B1.txt` | 6 | 25/25 (100%) | 45 / 63 | **71%** | 71% |
+| B2 (зааг утга) — эцсийн | `results/pit-B2.txt` | 39 | 25/25 (100%) | 63 / 63 | **100%** | 100% |
+
+Зорилт (≥ 85%) биелсэн — амьд мутант үлдээгүй тул equivalent гэж хасах зүйл алга, Test Strength = Mutation Coverage = 100%. Line Coverage гурван хэмжилтэд **ижил 100%** байхад mutation score 27 → 71 → 100% өссөн нь хамралт тестийн чанарыг хэмждэггүйг хамгийн тод харуулж байна.

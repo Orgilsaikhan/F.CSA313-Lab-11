@@ -20,13 +20,27 @@ OS name: "linux", version: "7.0.0-43-generic", arch: "amd64", family: "unix"
 
 Starter commit: `a667470` — `src/main/.../ScholarshipCalculator.java` лабын турш яг хэвээр (мөрийн дугаар бүр энэ файлынх), зөвхөн тест засна.
 
+## Товч үр дүн
+
+| Үзүүлэлт | Эхлэл (starter) | Эцсийн (B2) |
+|---|---|---|
+| JUnit тест | 6 | 39 (`results/mvn-verify-final.txt`) |
+| Line Coverage (JaCoCo) | 25/25 (100%) | 25/25 (100%) |
+| Branch Coverage (JaCoCo) | 38/41 (92%) | 41/41 (100%) |
+| **Mutation Coverage (PIT)** | **17/63 (27%)** — `results/pit-start.txt` | **63/63 (100%)** — `results/pit-B2.txt` |
+| Test Strength | 27% | 100% |
+| Явц | 27% → B1 71% (`results/pit-B1.txt`) → B2 100% | |
+| Амьд мутантын ангилал | 46 = тест дутуу 46, equivalent 0 | 0 амьд |
+| Гар мутант `gpa > 3.8` | — | `scholarship_boundaries[1]` унасан (`expected: <100> but was: <70>`) |
+| Өөрийн equivalent мутант | — | `case "D"`-ийн `break` устгасан → 39/39 давсан |
+
 ## Явц
 
 - [x] Алхам 1 — Starter commit + хоёр хэмжилт (JaCoCo, PIT)
 - [x] Хэсэг A — амьд мутантуудын ангилал (46 мутант: тест дутуу 46, equivalent 0)
 - [x] Хэсэг B — B1 (assertion) 45/63 (71%) → B2 (зааг утга) **63/63 (100%)**, тус бүр PIT хэмжилттэй
-- [ ] Хэсэг C — гар мутант + өөрийн equivalent мутант
-- [ ] Дүгнэлт
+- [x] Хэсэг C — гар мутант (1 тест унасан) + өөрийн equivalent мутант (39/39 давсан)
+- [x] Дүгнэлт
 
 ## Алхам 1: Эхний хэмжилт
 
@@ -158,3 +172,69 @@ cp target/site/jacoco/jacoco.csv results/jacoco-final.csv
 | B2 (зааг утга) — эцсийн | `results/pit-B2.txt` | 39 | 25/25 (100%) | 63 / 63 | **100%** | 100% |
 
 Зорилт (≥ 85%) биелсэн — амьд мутант үлдээгүй тул equivalent гэж хасах зүйл алга, Test Strength = Mutation Coverage = 100%. Line Coverage гурван хэмжилтэд **ижил 100%** байхад mutation score 27 → 71 → 100% өссөн нь хамралт тестийн чанарыг хэмждэггүйг хамгийн тод харуулж байна.
+
+## Хэсэг C: Гараар нэг мутант — PIT-гүйгээр
+
+### C1 — `gpa >= 3.8` → `gpa > 3.8` (52-р мөр)
+
+```bash
+sed -i '52s/gpa >= 3.8/gpa > 3.8/' src/main/java/mn/edu/must/sqat/ScholarshipCalculator.java
+#   52:        if (gpa > 3.8 && credits >= 15) return 100;
+mvn test 2>&1 | tee results/mvn-test-manual-mutant.txt
+git restore src/main          # мутацитай кодыг commit хийгээгүй
+git diff --stat src/main      # хоосон — Starter-тэй ижил
+```
+
+`results/mvn-test-manual-mutant.txt`:
+
+```
+[ERROR] Tests run: 39, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.215 s <<< FAILURE! -- in mn.edu.must.sqat.ScholarshipCalculatorTest
+[ERROR] mn.edu.must.sqat.ScholarshipCalculatorTest.scholarship_boundaries(double, int, int)[1] -- Time elapsed: 0.008 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <100> but was: <70>
+	at mn.edu.must.sqat.ScholarshipCalculatorTest.scholarship_boundaries(ScholarshipCalculatorTest.java:135)
+[ERROR]   ScholarshipCalculatorTest.scholarship_boundaries:135 expected: <100> but was: <70>
+[ERROR] Tests run: 39, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
+
+**Унасан тест:** `ScholarshipCalculatorTest.scholarship_boundaries` — `[1]` мөр `scholarship(3.8, 15, false) = 100`, алдааны мөр `ScholarshipCalculatorTest.java:135` → `expected: <100> but was: <70>`. 39 тестээс зөвхөн **1** нь унасан: яг `gpa = 3.8` ба `credits >= 15` гэсэн оролт B2-ийн энэ мөрөнд л байгаа (B1-ийн `(3.9, 16)` нь 3.9 > 3.8 тул мутантын дор ч 100 авна, `(3.8, 15, true)` зөрчлийн улмаас 0-ээр түрүүлж гардаг). Энэ нь PIT-ийн 52-р мөрийн *changed conditional boundary* мутанттай яг ижил — B1 дээр SURVIVED байсан тэр мутантыг B2-ийн зааг тест гараар ч, PIT-ээр ч алж байна.
+
+### C2 — Өөрийн зохиосон EQUIVALENT мутант
+
+40-р мөрөнд `case "D"`-ийн `break`-ийг устгав:
+
+```java
+// эх                                      // мутант
+case "D": total += 1; break;               case "D": total += 1;
+default:  break;                           default:  break;
+```
+
+```bash
+sed -i '40s/case "D": total += 1; break;/case "D": total += 1;/' src/main/java/mn/edu/must/sqat/ScholarshipCalculator.java
+mvn test 2>&1 | tee results/mvn-test-equivalent-mutant.txt   # Tests run: 39, Failures: 0 — BUILD SUCCESS
+git restore src/main
+```
+
+**Яагаад ямар ч тест барихгүй вэ:** `break` устсан тул "D" дүн `default` салаа руу «урсан ордог» боловч `default` дотор зөвхөн `break` байдаг — `total` ба удирдлагын урсгал ямар ч оролтод эх кодтой бит бүрээрээ ижил. Ялгаатай гаралт өгөх оролт **оршин байдаггүй** тул энэ мутантыг 100% хүчтэй багц ч (эцсийн 39 тест бүгд давсан) алж чадахгүй — энэ бол «тест дутуу» биш, жинхэнэ equivalent мутант бөгөөд mutation score-оос хасагдах ёстой.
+
+## Дүгнэлт
+
+Хамралт (line/branch) нь тест кодын аль хэсгийг **гүйцэтгэсэн**-ийг хэмждэг бол mutation score нь кодонд алдаа орвол тест үүнийг **илрүүлж чадах** эсэхийг хэмждэг — эхнийх нь шаардлагатай боловч хангалттай нөхцөл биш. Энэ лабд Line Coverage гурван хэмжилтэд тогтмол 100% (25/25) байхад mutation score 27% → 71% → 100% болсон нь хоёр хэмжүүр бие биеэсээ үл хамааран өөрчлөгддөгийг тоогоор баталсан. B1 oracle-ийн сул байдлыг (юуг шалгах), B2 оролтын сул байдлыг (ямар утгаар шалгах) засаж, хоёр төрлийн дутагдал өөр өөр мутантаар — *replaced return value / removed conditional* ба *changed conditional boundary* — илэрдэг нь харагдсан. Mutation testing-ийн үнэ нь тооцооллын зардал (63 мутант, 204 удаагийн тест ажиллуулалт) ба equivalent мутантыг хүн гараар шинжлэх хэрэгцээ: C2 шиг мутантыг ямар ч тест алахгүй тул 100% хүрэхгүй байх нь заавал тестийн буруу биш. AI-гаар тест бичүүлэхэд AI ихэвчлэн кодын **одоогийн** зан төлөвийг хуулж бичдэг, хамралтыг хурдан 100% болгодог ч `assertNotNull`, муж шалгалт, заагаас хол оролт зэрэг яг энэ starter-ийн сул талуудыг давтах эрсдэлтэй — хамралтын тоо ийм тестийг «төгс» мэт харуулна. Тиймээс AI-ийн тестийг mutation score-оор шалгаж, амьд мутант бүрийг «тест дутуу / equivalent» гэж хүн өөрөө ангилах нь тестийн бодит хүчийг баталгаажуулах хамгийн найдвартай арга юм. Амьд мутант нь «энэ өөрчлөлтийг алах тест бич» гэсэн тодорхой, шалгагдах даалгавар болдог тул AI-тай давтан ажиллахад ч тохиромжтой хэмжүүр болно. Гэхдээ oracle (хүлээгдэж буй утга) нь кодоос биш спецификациас ирэх ёстой — эс бөгөөс AI буруу кодын зан төлөвийг «зөв» гэж батлах тест бичиж, mutation score өндөр ч алдааг хамгаалсан багц үүснэ.
+
+## Репогийн бүтэц
+
+```
+pom.xml, .gitignore                          # starter-тэй ижил
+src/main/java/.../ScholarshipCalculator.java # starter-тэй ЯГ ижил (git diff a667470 -- src/main хоосон)
+src/test/java/.../ScholarshipCalculatorTest.java  # B1 (яг утга) + B2 (зааг утга) — 39 тест
+results/mvn-verify-start.txt, jacoco-start.csv    # эхний JaCoCo хэмжилт
+results/pit-start.txt                        # 63 / 17 (27%)
+results/pit-B1.txt                           # 63 / 45 (71%)
+results/pit-B2.txt                           # 63 / 63 (100%) — эцсийн
+results/mvn-verify-final.txt, jacoco-final.csv    # эцсийн JaCoCo (Branch 41/41)
+results/mvn-test-manual-mutant.txt           # C1 — gpa > 3.8
+results/mvn-test-equivalent-mutant.txt       # C2 — break устгасан equivalent мутант
+screenshots/                                 # jacoco-start, pit-start, pit-B2, jacoco-final
+```
+
+Шалгах: `git clone … && cd … && mvn test-compile org.pitest:pitest-maven:mutationCoverage` → `>> Generated 63 mutations Killed 63 (100%)`.
